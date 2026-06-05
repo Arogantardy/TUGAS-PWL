@@ -13,6 +13,7 @@ function __construct(){
 
     public function index()
     {
+        helper(['number', 'form']);
         $products = $this->productModel->findAll();
         $data['products'] = $products;
         return view('v_home', $data);
