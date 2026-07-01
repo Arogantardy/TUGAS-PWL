@@ -10,8 +10,8 @@ if (session()->getFlashData('success')) {
 <?php
 }
 ?> 
-<?php echo form_open('keranjang/edit') ?>
-<!-- Table with stripped rows -->
+
+<?php echo form_open('keranjang/edit', ['id' => 'form-keranjang']) ?>
 <table class="table datatable">
     <thead>
         <tr>
@@ -19,8 +19,8 @@ if (session()->getFlashData('success')) {
             <th scope="col">Foto</th>
             <th scope="col">Harga</th> 
             <th scope="col">Jumlah</th>
-<th scope="col">Subtotal</th>
-<th scope="col">Aksi</th>
+            <th scope="col">Subtotal</th>
+            <th scope="col">Aksi</th>
         </tr>
     </thead>
     <tbody>
@@ -33,11 +33,11 @@ if (session()->getFlashData('success')) {
                     <td><?php echo $item['name'] ?></td>
                     <td><img src="<?php echo base_url() . "img/" . $item['options']['foto'] ?>" width="100px"></td>
                     <td><?php echo number_to_currency($item['price'], 'IDR') ?></td> 
-                    <td><input type="number" min="1" name="qty<?php echo $i++ ?>" class="form-control" value="<?php echo $item['qty'] ?>"></td>
-<td><?php echo number_to_currency($item['subtotal'], 'IDR') ?></td>
-<td>
-    <a href="<?php echo base_url('keranjang/delete/' . $item['rowid'] . '') ?>" class="btn btn-danger"><i class="bi bi-trash"></i></a>
-</td>
+                    <td><input type="number" min="1" name="qty<?php echo $i++ ?>" class="form-control qty-input" value="<?php echo $item['qty'] ?>"></td>
+                    <td><?php echo number_to_currency($item['subtotal'], 'IDR') ?></td>
+                    <td>
+                        <a href="<?php echo base_url('keranjang/delete/' . $item['rowid'] . '') ?>" class="btn btn-danger"><i class="bi bi-trash"></i></a>
+                    </td>
                 </tr>
         <?php
             endforeach;
@@ -52,8 +52,31 @@ if (session()->getFlashData('success')) {
 <a class="btn btn-warning" href="<?php echo base_url() ?>keranjang/clear">Kosongkan Keranjang</a> 
 
 <?php if (!empty($items)) : ?>
-    <a class="btn btn-success" href="<?php echo base_url() ?>checkout">Selesai Belanja</a>
+    <button type="button" onclick="checkoutOtomatis()" class="btn btn-success">Selesai Belanja</button>
 <?php endif; ?>
 
 <?php echo form_close() ?>
+<?= $this->endSection() ?>
+
+<?= $this->section('script') ?>
+<script>
+function checkoutOtomatis() {
+    let form = $('#form-keranjang');
+    
+    // Kirim data jumlah baru ke controller 'keranjang/edit' secara background (AJAX)
+    $.ajax({
+        url: form.attr('action'),
+        type: 'POST',
+        data: form.serialize(),
+        success: function(response) {
+            // Setelah data keranjang sukses diperbarui di session, langsung pindah ke checkout
+            window.location.href = "<?= base_url('checkout') ?>";
+        },
+        error: function() {
+            // Pengaman: Jika ajax bermasalah, tetap alihkan halaman
+            window.location.href = "<?= base_url('checkout') ?>";
+        }
+    });
+}
+</script>
 <?= $this->endSection() ?>

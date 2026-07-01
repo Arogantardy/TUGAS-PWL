@@ -99,14 +99,29 @@ public function cart_clear()
 
 public function checkout()
 {  
+    helper('diskon_helper'); // Memuat helper diskon_helper
+
     $service = new RajaOngkirService();
     $response = $service->getDestination('semarang');
     $response2 = $service->getCost('64999','65042','1000','jne');    
 
+    $cartItems = $this->cart->contents();
+    $subtotal  = $this->cart->total();
+
+    // Hitung total kuantitas unit (bukan jumlah baris item)
+    $total_qty = 0;
+    foreach ($cartItems as $item) {
+        $total_qty += $item['qty'];
+    }
+
+    // Hitung nilai diskon menggunakan helper
+    $diskon = hitung_diskon($total_qty, $subtotal);
+
     $data = [
-        'items' => $this->cart->contents(),
-        'total' => $this->cart->total(),
-        'response' => $response,
+        'items'     => $cartItems,
+        'total'     => $subtotal,
+        'diskon'    => $diskon, // <-- Variabel ini dikirim agar bisa dibaca di v_checkout
+        'response'  => $response,
         'response2' => $response2
     ];
 
@@ -169,6 +184,7 @@ public function costs()
 
 public function buy()
 { 
+    helper('diskon_helper'); // Memuat helper diskon_helper
     $cartItems = $this->cart->contents();
 
     if (empty($cartItems)) {
@@ -179,9 +195,16 @@ public function buy()
     $db->transStart(); 
 
     $subtotal = 0;
+    $total_qty = 0; // Tambahkan variabel ini
+
     foreach ($cartItems as $item) {
-        $subtotal += $item['qty'] * $item['price'];
+        $total_qty += $item['qty']; // Akumulasi total unit yang dibeli
+        $subtotal  += $item['qty'] * $item['price'];
     }
+
+    // Ubah count($cartItems) menjadi $total_qty
+    $diskon = hitung_diskon($total_qty, $subtotal); 
+    $grandTotal = $subtotal - $diskon;
 
     $ongkir = (int) $this->request->getPost('ongkir');
 
@@ -190,7 +213,9 @@ public function buy()
         'alamat'      => $this->request->getPost('alamat'),
         'ongkir'      => $ongkir,
         'total_harga' => $subtotal + $ongkir,
+        'diskon'      => $diskon,
         'status'      => 0, 
+        'grand_total' => $grandTotal + $ongkir,
     ];
 
     // insert transaction
@@ -207,7 +232,7 @@ public function buy()
             'transaction_id' => $transactionId,
             'product_id'     => $item['id'],
             'jumlah'         => $item['qty'],
-            'diskon'         => 0,
+            'diskon'         => $diskon,
             'subtotal_harga' => $item['qty'] * $item['price'] 
         ]);
     }
